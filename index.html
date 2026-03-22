@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>수능 실전 훈련기</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111827">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  margin:0;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background:#0f172a;
+  color:white;
+}
+
+header {
+  backdrop-filter: blur(12px);
+  background: rgba(255,255,255,0.05);
+  padding:15px;
+  text-align:center;
+  font-size:20px;
+  position:sticky;
+  top:0;
+}
+
+.container {
+  display:flex;
+  height:calc(100vh - 60px);
+}
+
+.left {
+  flex:2;
+  padding:20px;
+  overflow:auto;
+}
+
+.right {
+  flex:1;
+  background:#111827;
+  padding:20px;
+  overflow:auto;
+  border-left:1px solid rgba(255,255,255,0.1);
+}
+
+.timer {
+  font-size:28px;
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.omr-grid {
+  display:grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap:10px;
+}
+
+.omr-btn {
+  background:#1f2937;
+  border:none;
+  padding:12px;
+  border-radius:12px;
+  color:white;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+.omr-btn:hover {
+  background:#334155;
+}
+
+.omr-btn.active {
+  background:#3b82f6;
+}
+
+.submit-btn {
+  width:100%;
+  margin-top:20px;
+  padding:15px;
+  border:none;
+  border-radius:12px;
+  background:#22c55e;
+  color:white;
+  font-size:16px;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+.submit-btn:hover {
+  background:#16a34a;
+}
+
+.card {
+  background:#1e293b;
+  padding:15px;
+  border-radius:15px;
+  margin-bottom:15px;
+}
+
+canvas {
+  margin-top:20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>📘 수능 실전 훈련기</header>
+
+<div class="container">
+  <div class="left">
+    <h2>문제 영역</h2>
+    <p>여기에 PDF를 넣거나 문제를 표시하세요.</p>
+  </div>
+
+  <div class="right">
+    <div class="timer" id="timer">80:00</div>
+
+    <div class="omr-grid" id="omr"></div>
+
+    <button class="submit-btn" onclick="submitExam()">제출하기</button>
+
+    <div class="card">
+      <h3>📊 최근 점수</h3>
+      <canvas id="scoreChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// 문제 개수
+const QUESTION_COUNT = 20;
+const ANSWERS = Array(QUESTION_COUNT).fill(1); // 정답 예시
+
+let selected = Array(QUESTION_COUNT).fill(null);
+let startTime = Date.now();
+
+const omr = document.getElementById("omr");
+
+// OMR 생성
+for(let i=0;i<QUESTION_COUNT;i++){
+  for(let j=1;j<=5;j++){
+    const btn = document.createElement("button");
+    btn.innerText = j;
+    btn.className = "omr-btn";
+    btn.onclick = () => selectAnswer(i,j,btn);
+    omr.appendChild(btn);
+  }
+}
+
+function selectAnswer(q, value, btn){
+  selected[q] = value;
+
+  const buttons = omr.children;
+  for(let i=0;i<5;i++){
+    buttons[q*5+i].classList.remove("active");
+  }
+  btn.classList.add("active");
+}
+
+// 타이머
+let timeLeft = 80*60;
+setInterval(()=>{
+  if(timeLeft<=0) return;
+  timeLeft--;
+  const min = Math.floor(timeLeft/60);
+  const sec = timeLeft%60;
+  document.getElementById("timer").innerText =
+    `${min}:${sec.toString().padStart(2,"0")}`;
+},1000);
+
+// 제출
+function submitExam(){
+  let score=0;
+  for(let i=0;i<QUESTION_COUNT;i++){
+    if(selected[i]===ANSWERS[i]) score+=5;
+  }
+
+  const timeUsed = 80*60 - timeLeft;
+
+  const record = {
+    date:new Date().toISOString(),
+    score,
+    timeUsed
+  };
+
+  let records = JSON.parse(localStorage.getItem("records")||"[]");
+  records.push(record);
+  localStorage.setItem("records", JSON.stringify(records));
+
+  alert(`점수: ${score}점`);
+  updateChart();
+}
+
+function updateChart(){
+  const records = JSON.parse(localStorage.getItem("records")||"[]");
+  const ctx = document.getElementById("scoreChart");
+
+  new Chart(ctx,{
+    type:"line",
+    data:{
+      labels: records.map((r,i)=>i+1),
+      datasets:[{
+        label:"점수",
+        data: records.map(r=>r.score),
+        borderColor:"#3b82f6",
+        tension:0.3
+      }]
+    }
+  });
+}
+
+updateChart();
+
+// 서비스워커 등록
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
